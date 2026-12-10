@@ -1,353 +1,547 @@
-// Wordslates - a small word tile game.
-// Click a tile to place it in the next empty slot. Click a filled slot to take it back.
+// Wordslates - Level 1: Circus.
+// Engine and level content are separate: to add a level, add a LEVEL-like object.
 
-const WORDS = [
-  { word: "PLANET", hint: "A world that moves around a star." },
-  { word: "GARDEN", hint: "Ground where you grow flowers." },
-  { word: "MIRROR", hint: "Glass that shows your face." },
-  { word: "POCKET", hint: "A small bag sewn into clothes." },
-  { word: "WINTER", hint: "The coldest season." },
-  { word: "ORANGE", hint: "A round fruit and a colour." },
-  { word: "BASKET", hint: "A woven holder with a handle." },
-  { word: "CANDLE", hint: "Wax with a wick that gives light." },
-  { word: "PUZZLE", hint: "Pieces that fit together to make a picture." },
-  { word: "RIVER", hint: "Water that flows to the sea." },
-  { word: "ISLAND", hint: "Land with water on every side." },
-  { word: "SILVER", hint: "A shiny grey metal." },
-  { word: "THUNDER", hint: "The loud sound after lightning." },
-  { word: "KITCHEN", hint: "The room where you cook." },
-  { word: "HARVEST", hint: "The grain you gather in autumn." },
-  { word: "LANTERN", hint: "A lamp that you carry." },
-  { word: "MEADOW", hint: "A field of grass and flowers." },
-  { word: "SAILOR", hint: "A person who works on a ship." },
-  { word: "JOURNEY", hint: "A long trip." },
-  { word: "MONKEY", hint: "A climbing animal with a long tail." },
-  { word: "BASEMENT", hint: "The room below the ground floor." },
-  { word: "PICTURE", hint: "A painting or a photo." },
-  { word: "VILLAGE", hint: "A small group of houses in the country." },
-  { word: "COMPASS", hint: "A tool that points north." },
-  { word: "RAINBOW", hint: "Coloured light in the sky after rain." },
-  { word: "SANDWICH", hint: "Food between two slices of bread." },
-  { word: "TREASURE", hint: "Gold and jewels you hide." },
-  { word: "BLANKET", hint: "A warm cover for a bed." },
-  { word: "FEATHER", hint: "A light part of a bird's wing." },
-  { word: "MUSEUM", hint: "A building that shows old things." },
-  { word: "ROCKET", hint: "A vehicle that flies into space." },
-  { word: "SPIDER", hint: "A small animal with eight legs." },
-  { word: "UMBRELLA", hint: "A cover you hold in the rain." },
-  { word: "WHISPER", hint: "To speak very quietly." },
-  { word: "DOLPHIN", hint: "A smart sea animal." },
-  { word: "FOREST", hint: "A large area of trees." },
-  { word: "MACHINE", hint: "A thing built to do work." },
-  { word: "PIANO", hint: "An instrument with black and white keys." },
-  { word: "SHADOW", hint: "A dark shape made by blocked light." },
-  { word: "TUNNEL", hint: "A passage through the ground." },
-];
+const CONFIG = {
+  scorePerLetter: 50,
+  themeBonus: 1000,
+  hintsStart: 3,
+  hintsFromTheme: 3,
+  maxGuesses: 6,
+  trayMax: 10,
+  starThresholds: [1200, 2250, 3200],
+  saveKey: "wordslates.level1.v1",
+  rewardMs: 1700,
+};
 
-const ROUNDS = 10;
-const WORD_SCORE = 100;
-const HINT_COST = 50;
-const BEST_KEY = "wordslates.best";
+const LEVEL = {
+  id: "circus",
+  name: "Circus",
+  theme: "CIRCUS",
+  // reward: temporary placeholder art. Swap each one for a real asset later.
+  words: [
+    { answer: "TENT", reward: "⛺", label: "Tent" },
+    { answer: "CLOWN", reward: "🤡", label: "Clown" },
+    { answer: "ELEPHANT", reward: "🐘", label: "Baby elephant" },
+    { answer: "ACROBAT", reward: "🤸", label: "Acrobat" },
+    { answer: "LION", reward: "🦁", label: "Lion" },
+    { answer: "POPCORN", reward: "🍿", label: "Popcorn cart" },
+    { answer: "RINGMASTER", reward: "🎩", label: "Ringmaster" },
+  ],
+};
 
 const el = {
+  board: document.getElementById("board"),
+  checklist: document.getElementById("checklist"),
+  theme: document.getElementById("theme"),
+  themeInput: document.getElementById("theme-input"),
+  themeGuess: document.getElementById("theme-guess"),
+  themeNote: document.getElementById("theme-note"),
   score: document.getElementById("score"),
-  progress: document.getElementById("progress"),
-  time: document.getElementById("time"),
-  best: document.getElementById("best"),
-  clue: document.getElementById("clue"),
-  slots: document.getElementById("slots"),
-  tiles: document.getElementById("tiles"),
-  message: document.getElementById("message"),
-  check: document.getElementById("check"),
+  stars: document.getElementById("stars"),
+  chest: document.getElementById("chest"),
+  reveal: document.getElementById("reveal"),
+  controls: document.querySelector(".controls"),
+  tray: document.getElementById("tray"),
+  trayHint: document.getElementById("tray-hint"),
   hint: document.getElementById("hint"),
-  clear: document.getElementById("clear"),
-  next: document.getElementById("next"),
-  board: document.querySelector(".board"),
-  done: document.getElementById("done"),
-  summary: document.getElementById("summary"),
-  again: document.getElementById("again"),
+  hintCount: document.getElementById("hint-count"),
+  submit: document.getElementById("submit"),
+  message: document.getElementById("message"),
+  restart: document.getElementById("restart"),
+  finale: document.getElementById("finale"),
+  finaleText: document.getElementById("finale-text"),
+  finaleNote: document.getElementById("finale-note"),
+  nextLevel: document.getElementById("next-level"),
+  replay: document.getElementById("replay"),
 };
 
-const state = {
-  queue: [],
-  round: 0,
-  entry: null,
-  tiles: [], // [{ id, letter, slot }] slot = null or slot index
-  slots: [], // letter per slot, or null
-  score: 0,
-  best: 0,
-  solved: 0,
-  hintUsed: false,
-  locked: false,
-  startedAt: 0,
-  timerId: null,
-};
-
-function shuffle(list) {
-  const out = list.slice();
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
+function freshState() {
+  return {
+    v: 1,
+    selected: null,
+    tray: "",
+    score: 0,
+    hints: CONFIG.hintsStart,
+    themeRevealed: false,
+    attemptGate: 0,
+    complete: false,
+    rows: LEVEL.words.map(() => ({
+      guess: null,
+      marks: null,
+      given: [],
+      solved: false,
+      tries: 0,
+    })),
+  };
 }
 
-// The best score lives in this browser only. Nothing is sent anywhere.
-function loadBest() {
+function loadState() {
   try {
-    const value = Number(window.localStorage.getItem(BEST_KEY));
-    return Number.isFinite(value) && value > 0 ? value : 0;
+    const raw = window.localStorage.getItem(CONFIG.saveKey);
+    if (!raw) return freshState();
+    const saved = JSON.parse(raw);
+    if (!saved || saved.v !== 1 || !Array.isArray(saved.rows)) return freshState();
+    if (saved.rows.length !== LEVEL.words.length) return freshState();
+    return Object.assign(freshState(), saved);
   } catch (error) {
-    return 0;
+    return freshState();
   }
 }
 
-function saveBest(value) {
+let state = loadState();
+
+function save() {
   try {
-    window.localStorage.setItem(BEST_KEY, String(value));
+    window.localStorage.setItem(CONFIG.saveKey, JSON.stringify(state));
   } catch (error) {
-    // Storage can be blocked. The game still works, it just forgets the best score.
+    // Storage can be blocked. The level still plays, it just will not resume.
   }
-}
-
-function formatTime(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 function setMessage(text, tone) {
   el.message.textContent = text;
-  el.message.className = "message" + (tone ? ` ${tone}` : "");
+  el.message.className = "message" + (tone ? " " + tone : "");
 }
 
-function startTimer() {
-  state.startedAt = Date.now();
-  clearInterval(state.timerId);
-  state.timerId = setInterval(() => {
-    el.time.textContent = formatTime(Math.floor((Date.now() - state.startedAt) / 1000));
-  }, 500);
+function solvedCount() {
+  return state.rows.filter((row) => row.solved).length;
 }
 
-function startGame() {
-  state.queue = shuffle(WORDS).slice(0, ROUNDS);
-  state.round = 0;
-  state.score = 0;
-  state.solved = 0;
-  state.best = loadBest();
-  el.score.textContent = "0";
-  el.best.textContent = String(state.best);
-  el.done.hidden = true;
-  el.board.hidden = false;
-  startTimer();
-  loadRound();
+function activeWord() {
+  return state.selected === null ? null : LEVEL.words[state.selected].answer;
 }
 
-function loadRound() {
-  state.entry = state.queue[state.round];
-  const letters = state.entry.word.split("");
-  // Keep at least one tile out of place so the puzzle is not already solved.
-  let shuffled = letters;
-  if (letters.length > 1) {
-    do {
-      shuffled = shuffle(letters);
-    } while (shuffled.join("") === letters.join(""));
+// Two passes, so a repeated letter is never marked more times than it appears.
+function markGuess(guess, answer) {
+  const marks = new Array(answer.length).fill("absent");
+  const left = {};
+  for (const letter of answer) left[letter] = (left[letter] || 0) + 1;
+
+  for (let i = 0; i < answer.length; i += 1) {
+    if (guess[i] === answer[i]) {
+      marks[i] = "exact";
+      left[guess[i]] -= 1;
+    }
   }
-
-  state.tiles = shuffled.map((letter, i) => ({ id: i, letter, slot: null }));
-  state.slots = letters.map(() => null);
-  state.hintUsed = false;
-  state.locked = false;
-
-  el.clue.textContent = state.entry.hint;
-  el.progress.textContent = `${state.round + 1} / ${ROUNDS}`;
-  el.next.hidden = true;
-  el.check.hidden = false;
-  el.hint.disabled = false;
-  el.clear.disabled = false;
-  setMessage("");
-  render();
-}
-
-function slotsFull() {
-  return state.slots.every((letter) => letter !== null);
-}
-
-function placeTile(tileId) {
-  if (state.locked) return;
-  const tile = state.tiles.find((t) => t.id === tileId);
-  if (!tile || tile.slot !== null) return;
-  const empty = state.slots.indexOf(null);
-  if (empty === -1) return;
-  state.slots[empty] = tile.letter;
-  tile.slot = empty;
-  setMessage("");
-  render();
-}
-
-function takeBack(slotIndex) {
-  if (state.locked) return;
-  if (state.slots[slotIndex] === null) return;
-  const tile = state.tiles.find((t) => t.slot === slotIndex);
-  state.slots[slotIndex] = null;
-  if (tile) tile.slot = null;
-  setMessage("");
-  render();
-}
-
-function checkAnswer() {
-  if (state.locked) return;
-  if (!slotsFull()) {
-    setMessage("Fill every slot first.", "bad");
-    return;
+  for (let i = 0; i < answer.length; i += 1) {
+    if (marks[i] === "exact") continue;
+    const letter = guess[i];
+    if (left[letter] > 0) {
+      marks[i] = "present";
+      left[letter] -= 1;
+    }
   }
-  if (state.slots.join("") === state.entry.word) {
-    const points = state.hintUsed ? WORD_SCORE - HINT_COST : WORD_SCORE;
-    state.score += points;
-    state.solved += 1;
-    state.locked = true;
-    el.score.textContent = String(state.score);
-    setMessage(`Correct. +${points} points.`, "good");
-    el.next.hidden = false;
-    el.check.hidden = true;
-    el.hint.disabled = true;
-    el.clear.disabled = true;
-  } else {
-    setMessage("Not quite. Try again.", "bad");
-  }
+  return marks;
 }
 
-function useHint() {
-  if (state.locked || state.hintUsed) return;
-  const empty = state.slots.indexOf(null);
-  if (empty === -1) {
-    setMessage("Clear a slot to use a hint.", "bad");
-    return;
-  }
-  const wanted = state.entry.word[empty];
-  const tile = state.tiles.find((t) => t.slot === null && t.letter === wanted);
-  if (!tile) {
-    setMessage("Clear the tiles to use a hint.", "bad");
-    return;
-  }
-  state.slots[empty] = wanted;
-  tile.slot = empty;
-  state.hintUsed = true;
-  el.hint.disabled = true;
-  setMessage("Hint used. This word is worth 50 points.", "");
-  render();
+function rowMax(length) {
+  const size = length >= 9 ? 46 : length >= 7 ? 54 : 62;
+  return size * length + 4 * (length - 1);
 }
 
-function clearSlots() {
-  if (state.locked) return;
-  state.tiles.forEach((t) => {
-    t.slot = null;
-  });
-  state.slots = state.slots.map(() => null);
-  setMessage("");
-  render();
-}
+/* ---------------- rendering ---------------- */
 
-function nextWord() {
-  state.round += 1;
-  if (state.round >= ROUNDS) {
-    endGame();
-    return;
-  }
-  loadRound();
-}
-
-function endGame() {
-  if (!el.done.hidden) return;
-  clearInterval(state.timerId);
-  const seconds = Math.floor((Date.now() - state.startedAt) / 1000);
-  el.board.hidden = true;
-  el.done.hidden = false;
-  let text =
-    `You solved ${state.solved} of ${ROUNDS} words in ${formatTime(seconds)}. ` +
-    `Score: ${state.score}.`;
-  if (state.score > state.best) {
-    state.best = state.score;
-    saveBest(state.best);
-    el.best.textContent = String(state.best);
-    text += " New best score.";
-  } else {
-    text += ` Best: ${state.best}.`;
-  }
-  el.summary.textContent = text;
-}
-
-function render() {
-  el.slots.replaceChildren(
-    ...state.slots.map((letter, index) => {
-      const slot = document.createElement("button");
-      slot.type = "button";
-      slot.className = "slot" + (letter ? " filled" : "");
-      slot.textContent = letter || "";
-      slot.disabled = !letter;
-      slot.setAttribute("aria-label", letter ? `Slot ${index + 1}: ${letter}. Click to take back.` : `Slot ${index + 1}: empty`);
-      slot.addEventListener("click", () => takeBack(index));
-      return slot;
-    })
-  );
-
-  el.tiles.replaceChildren(
-    ...state.tiles.map((tile) => {
+function renderBoard() {
+  el.board.replaceChildren(
+    ...LEVEL.words.map((word, index) => {
+      const row = state.rows[index];
+      const length = word.answer.length;
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "tile" + (tile.slot !== null ? " used" : "");
-      button.textContent = tile.letter;
-      button.disabled = tile.slot !== null || state.locked;
-      button.setAttribute("aria-label", `Tile ${tile.letter}`);
-      button.addEventListener("click", () => placeTile(tile.id));
+      button.className = "row";
+      button.style.setProperty("--n", String(length));
+      button.style.setProperty("--rowmax", rowMax(length) + "px");
+      if (row.solved) button.classList.add("row-solved");
+      if (index === state.selected && !row.solved) button.classList.add("row-active");
+
+      const cells = [];
+      for (let i = 0; i < length; i += 1) {
+        const cell = document.createElement("span");
+        cell.className = "cell";
+        let letter = "";
+        let mark = null;
+
+        if (row.solved) {
+          letter = word.answer[i];
+          mark = "exact";
+        } else if (row.guess) {
+          letter = row.guess[i] || "";
+          mark = row.marks ? row.marks[i] : null;
+          if (row.given.includes(i)) {
+            letter = word.answer[i];
+            cell.classList.add("given");
+            if (mark !== "exact") mark = null;
+          }
+        } else if (row.given.includes(i)) {
+          letter = word.answer[i];
+          cell.classList.add("given");
+        }
+
+        if (!letter) cell.classList.add("empty");
+        if (mark) cell.dataset.mark = mark;
+        cell.textContent = letter;
+        cells.push(cell);
+      }
+
+      button.append(...cells);
+      const status = row.solved ? "solved" : "unsolved";
+      // Do not name the reward here: it would give the answer away.
+      button.setAttribute("aria-label", `Word ${index + 1}, ${length} letters, ${status}.`);
+      button.disabled = row.solved;
+      button.addEventListener("click", () => selectRow(index));
       return button;
     })
   );
 }
 
-// Keyboard: type a letter, Backspace to take one back, Enter to check or to go on.
+function renderParchment() {
+  el.checklist.replaceChildren(
+    ...LEVEL.words.map((word, index) => {
+      const row = state.rows[index];
+      const item = document.createElement("li");
+      if (row.solved) item.classList.add("solved");
+      if (index === state.selected && !row.solved) item.classList.add("active");
+
+      const box = document.createElement("span");
+      box.className = "box";
+      box.textContent = row.solved ? "✓" : "";
+
+      const entry = document.createElement("span");
+      entry.className = "entry";
+      entry.textContent = row.solved ? word.answer : `${word.answer.length} Letters`;
+
+      item.append(box, entry);
+      return item;
+    })
+  );
+
+  el.theme.textContent = state.themeRevealed ? LEVEL.theme : "______";
+
+  const canGuess = !state.themeRevealed && solvedCount() >= Math.max(2, state.attemptGate);
+  el.themeInput.disabled = !canGuess;
+  el.themeGuess.disabled = !canGuess;
+
+  if (state.themeRevealed) {
+    el.themeNote.textContent = "Theme found. +1,000 points and +3 hints.";
+  } else if (solvedCount() < 2) {
+    el.themeNote.textContent = "Solve 2 words to guess the theme.";
+  } else if (solvedCount() < state.attemptGate) {
+    el.themeNote.textContent = "Not the theme yet. Solve one more word to try again.";
+  } else {
+    el.themeNote.textContent = "The theme guess is open.";
+  }
+}
+
+function renderScore() {
+  el.score.textContent = String(state.score);
+  const earned = CONFIG.starThresholds.filter((line) => state.score >= line).length;
+  el.stars.replaceChildren(
+    ...[0, 1, 2].map((index) => {
+      const star = document.createElement("span");
+      star.textContent = "★";
+      if (index < earned) star.className = "on";
+      return star;
+    })
+  );
+  el.stars.setAttribute("aria-label", `${earned} of 3 stars`);
+}
+
+function renderTray() {
+  const word = activeWord();
+  const slots = [];
+  for (let i = 0; i < CONFIG.trayMax; i += 1) {
+    const letter = state.tray[i] || "";
+    const slot = document.createElement("button");
+    slot.type = "button";
+    slot.className = "slot";
+
+    if (!word || i >= word.length) {
+      slot.classList.add("off");
+      slot.disabled = true;
+      slot.setAttribute("aria-label", `Slot ${i + 1}, not in use`);
+    } else if (letter) {
+      slot.textContent = letter;
+      slot.setAttribute("aria-label", `${letter}, click to remove`);
+      slot.addEventListener("click", () => removeAt(i));
+    } else {
+      slot.classList.add("blank");
+      slot.disabled = true;
+      slot.setAttribute("aria-label", `Slot ${i + 1}, empty`);
+    }
+    slots.push(slot);
+  }
+  el.tray.replaceChildren(...slots);
+
+  el.trayHint.textContent = word
+    ? `Word ${state.selected + 1}: ${word.length} letters. Type, or click a slot to clear it.`
+    : "Tap a word row to begin.";
+}
+
+function renderControls() {
+  el.hintCount.textContent = String(state.hints);
+  el.hint.disabled = state.hints <= 0;
+}
+
+function renderAll() {
+  renderBoard();
+  renderParchment();
+  renderScore();
+  renderTray();
+  renderControls();
+}
+
+/* ---------------- actions ---------------- */
+
+function selectRow(index) {
+  const row = state.rows[index];
+  if (row.solved) return;
+  if (state.selected !== index) {
+    state.selected = index;
+    state.tray = "";
+    setMessage("");
+  }
+  save();
+  renderAll();
+}
+
+function addLetter(letter) {
+  const word = activeWord();
+  if (!word) {
+    setMessage("Tap a word row first.", "bad");
+    return;
+  }
+  if (state.rows[state.selected].solved) return;
+  if (state.tray.length >= word.length) {
+    setMessage("This row is full. Submit or clear a letter.", "bad");
+    return;
+  }
+  state.tray += letter;
+  save();
+  renderTray();
+}
+
+function removeLast() {
+  if (!state.tray) return;
+  state.tray = state.tray.slice(0, -1);
+  save();
+  renderTray();
+}
+
+function removeAt(index) {
+  if (index >= state.tray.length) return;
+  state.tray = state.tray.slice(0, index) + state.tray.slice(index + 1);
+  save();
+  renderTray();
+}
+
+function submitGuess() {
+  const word = activeWord();
+  if (!word) {
+    setMessage("Tap a word row first.", "bad");
+    return;
+  }
+  const row = state.rows[state.selected];
+  if (row.solved) return;
+
+  if (state.tray.length !== word.length) {
+    setMessage(`Enter ${word.length} letters.`, "bad");
+    return;
+  }
+
+  const guess = state.tray;
+  row.guess = guess;
+  row.marks = markGuess(guess, word);
+  row.tries += 1;
+  state.tray = "";
+
+  if (guess === word) {
+    row.solved = true;
+    row.guess = guess;
+    state.score += word.length * CONFIG.scorePerLetter;
+    setMessage(`Correct. ${word.length * CONFIG.scorePerLetter} points.`, "good");
+    save();
+    renderAll();
+    openChest(state.selected);
+    return;
+  }
+
+  if (row.tries >= CONFIG.maxGuesses) {
+    row.tries = 0;
+    row.guess = null;
+    row.marks = null;
+    setMessage("Out of tries. Start this word again.", "bad");
+  } else {
+    const left = CONFIG.maxGuesses - row.tries;
+    setMessage(`Not this time. ${left} ${left === 1 ? "try" : "tries"} left.`, "bad");
+  }
+
+  save();
+  renderAll();
+}
+
+function useHint() {
+  if (state.hints <= 0) {
+    setMessage("No hints left.", "bad");
+    return;
+  }
+  const word = activeWord();
+  if (!word) {
+    setMessage("Tap a word row first.", "bad");
+    return;
+  }
+  const row = state.rows[state.selected];
+  if (row.solved) {
+    setMessage("This word is already solved.", "bad");
+    return;
+  }
+
+  const open = [];
+  for (let i = 0; i < word.length; i += 1) {
+    if (!row.given.includes(i)) open.push(i);
+  }
+  if (!open.length) {
+    setMessage("Every letter is already revealed.", "bad");
+    return;
+  }
+
+  const pick = open[0];
+  row.given.push(pick);
+  state.hints -= 1;
+  setMessage(`Hint: letter ${pick + 1} is ${word[pick]}.`, "");
+  save();
+  renderAll();
+}
+
+function guessTheme() {
+  const guess = el.themeInput.value.trim().toUpperCase();
+  if (!guess) return;
+
+  if (guess === LEVEL.theme) {
+    state.themeRevealed = true;
+    state.score += CONFIG.themeBonus;
+    state.hints += CONFIG.hintsFromTheme;
+    el.themeInput.value = "";
+    el.chest.classList.add("theme-found");
+    window.setTimeout(() => el.chest.classList.remove("theme-found"), 2800);
+    setMessage(`Theme found: ${LEVEL.theme}. +1,000 points and 3 hints.`, "good");
+    save();
+    renderAll();
+    return;
+  }
+
+  state.attemptGate = solvedCount() + 1;
+  el.themeInput.value = "";
+  setMessage("Not the theme. Solve one more word to try again.", "bad");
+  save();
+  renderAll();
+}
+
+function openChest(index) {
+  const word = LEVEL.words[index];
+  el.reveal.textContent = word.reward;
+  el.reveal.classList.remove("pop");
+  // Restart the animation on every reward.
+  void el.reveal.offsetWidth;
+  el.reveal.classList.add("pop");
+  el.chest.classList.add("open");
+
+  window.setTimeout(() => {
+    el.reveal.classList.remove("pop");
+    el.reveal.textContent = "";
+    el.chest.classList.remove("open");
+    if (solvedCount() === LEVEL.words.length) finishLevel(true);
+  }, CONFIG.rewardMs);
+}
+
+function finishLevel(showCard) {
+  state.complete = true;
+  el.chest.classList.add("final");
+  el.chest.classList.remove("open");
+
+  const world = document.createElement("div");
+  world.className = "world";
+  LEVEL.words.forEach((word, index) => {
+    const item = document.createElement("span");
+    item.textContent = word.reward;
+    item.style.animationDelay = `${index * 90}ms`;
+    world.append(item);
+  });
+  el.reveal.replaceChildren(world);
+
+  el.controls.hidden = true;
+  const stars = CONFIG.starThresholds.filter((line) => state.score >= line).length;
+  el.finaleText.textContent =
+    `You solved all 7 words and scored ${state.score} points. ` +
+    `Stars: ${stars} of 3. ` +
+    (state.themeRevealed ? `Theme found: ${LEVEL.theme}.` : `The theme was ${LEVEL.theme}.`);
+  el.finale.hidden = !showCard;
+  save();
+}
+
+function restart() {
+  state = freshState();
+  el.finale.hidden = true;
+  el.controls.hidden = false;
+  el.chest.classList.remove("final", "open", "theme-found");
+  el.reveal.replaceChildren();
+  el.themeInput.value = "";
+  setMessage("New level started.", "");
+  save();
+  renderAll();
+}
+
+/* ---------------- wiring ---------------- */
+
+el.submit.addEventListener("click", submitGuess);
+el.hint.addEventListener("click", useHint);
+el.themeGuess.addEventListener("click", guessTheme);
+el.themeInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") guessTheme();
+});
+el.restart.addEventListener("click", () => {
+  if (window.confirm("Start the level again? Your score and progress will be lost.")) restart();
+});
+el.replay.addEventListener("click", restart);
+el.nextLevel.addEventListener("click", () => {
+  el.finaleNote.textContent = "Level 2 is not built yet. Level 1 must be reviewed first.";
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof HTMLInputElement) return;
 
   if (event.key === "Enter") {
-    if (!el.next.hidden) {
-      event.preventDefault();
-      nextWord();
-    } else if (!el.check.hidden) {
-      event.preventDefault();
-      checkAnswer();
-    }
+    if (!el.finale.hidden) return;
+    event.preventDefault();
+    submitGuess();
     return;
   }
 
   if (event.key === "Backspace") {
-    if (state.locked) return;
     event.preventDefault();
-    let last = -1;
-    state.slots.forEach((letter, index) => {
-      if (letter !== null) last = index;
-    });
-    if (last !== -1) takeBack(last);
+    removeLast();
     return;
   }
 
   if (event.key.length !== 1) return;
   const letter = event.key.toUpperCase();
-  if (!/^[A-Z]$/.test(letter) || state.locked) return;
-
-  const tile = state.tiles.find((t) => t.slot === null && t.letter === letter);
-  if (!tile) {
-    setMessage(`No free tile for ${letter}.`, "bad");
-    return;
-  }
+  if (!/^[A-Z]$/.test(letter)) return;
   event.preventDefault();
-  placeTile(tile.id);
+  addLetter(letter);
 });
 
-el.check.addEventListener("click", checkAnswer);
-el.hint.addEventListener("click", useHint);
-el.clear.addEventListener("click", clearSlots);
-el.next.addEventListener("click", nextWord);
-el.again.addEventListener("click", startGame);
+/* ---------------- start ---------------- */
 
-startGame();
+renderAll();
+
+if (state.complete) {
+  finishLevel(true);
+} else if (state.selected === null) {
+  const firstOpen = state.rows.findIndex((row) => !row.solved);
+  if (firstOpen !== -1) {
+    state.selected = firstOpen;
+    save();
+    renderAll();
+  }
+}

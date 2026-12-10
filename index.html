@@ -3,59 +3,86 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wordslates</title>
+  <title>Wordslates — Circus</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app">
-    <header class="top">
-      <h1>Wordslates</h1>
-      <p class="tagline">Put the letter tiles in order to spell the word.</p>
+  <div class="scene">
+    <header class="brand">
+      <h1>Wordslates<sup>™</sup></h1>
+      <p>Solve the Words · Unlock the Theme</p>
     </header>
 
-    <section class="stats" aria-label="Game status">
-      <div class="stat">
-        <span class="stat-label">Score</span>
-        <span class="stat-value" id="score">0</span>
+    <section class="score-panel" aria-label="Score">
+      <span class="score-label">Score</span>
+      <span class="score-value" id="score">0</span>
+      <span class="stars" id="stars" aria-label="Stars earned">★ ★ ★</span>
+    </section>
+
+    <aside class="parchment" aria-label="Checklist and theme">
+      <div class="theme-row">
+        <span class="seal" aria-hidden="true">?</span>
+        <span class="theme-label">Theme:</span>
+        <strong id="theme" class="theme-value">______</strong>
       </div>
-      <div class="stat">
-        <span class="stat-label">Word</span>
-        <span class="stat-value" id="progress">1 / 10</span>
+
+      <ul class="checklist" id="checklist"></ul>
+
+      <div class="theme-guess">
+        <label class="sr-only" for="theme-input">Guess the theme</label>
+        <input id="theme-input" type="text" maxlength="20" autocomplete="off"
+               spellcheck="false" placeholder="Guess the theme" disabled>
+        <button type="button" id="theme-guess" class="btn btn-small" disabled>Guess</button>
       </div>
-      <div class="stat">
-        <span class="stat-label">Time</span>
-        <span class="stat-value" id="time">0:00</span>
+      <p class="theme-note" id="theme-note">Solve 2 words to guess the theme.</p>
+    </aside>
+
+    <section class="chest" id="chest" aria-label="Chest and word board">
+      <div class="lid">
+        <div class="board" id="board"></div>
       </div>
-      <div class="stat">
-        <span class="stat-label">Best</span>
-        <span class="stat-value" id="best">0</span>
+
+      <div class="chest-body">
+        <div class="doors" aria-hidden="true">
+          <div class="door door-left"><span class="studs"></span></div>
+          <div class="door door-right"><span class="studs"></span></div>
+        </div>
+        <div class="reveal" id="reveal" aria-live="polite"></div>
+        <div class="emblem" id="emblem" aria-hidden="true">?</div>
       </div>
     </section>
 
-    <section class="board" aria-label="Puzzle">
-      <p class="clue" id="clue">Loading…</p>
+    <section class="controls" aria-label="Answer tray and controls">
+      <button type="button" id="hint" class="btn btn-hint">
+        Hint <span class="badge" id="hint-count">3</span>
+      </button>
 
-      <div class="slots" id="slots" aria-label="Your answer"></div>
-      <div class="tiles" id="tiles" aria-label="Letter tiles"></div>
-
-      <p class="message" id="message" role="status" aria-live="polite"></p>
-
-      <div class="controls">
-        <button type="button" id="check" class="btn btn-primary">Check</button>
-        <button type="button" id="hint" class="btn">Hint</button>
-        <button type="button" id="clear" class="btn">Clear</button>
-        <button type="button" id="next" class="btn" hidden>Next word</button>
+      <div class="tray-wrap">
+        <div class="tray" id="tray" role="group" aria-label="Answer tray"></div>
+        <p class="tray-hint" id="tray-hint">Tap a word row to begin.</p>
       </div>
 
-      <p class="keys">You can also type the letters. Backspace takes one back. Enter checks.</p>
+      <button type="button" id="submit" class="btn btn-green">Submit</button>
     </section>
 
-    <section class="done" id="done" hidden aria-live="polite">
-      <h2>Round over</h2>
-      <p id="summary"></p>
-      <button type="button" id="again" class="btn btn-primary">Play again</button>
-    </section>
-  </main>
+    <p class="message" id="message" role="status" aria-live="polite"></p>
+
+    <div class="footer-actions">
+      <button type="button" id="restart" class="link">Start over</button>
+    </div>
+  </div>
+
+  <div class="finale" id="finale" hidden>
+    <div class="finale-card" role="dialog" aria-labelledby="finale-title">
+      <h2 id="finale-title">Level Complete!</h2>
+      <p id="finale-text"></p>
+      <div class="finale-actions">
+        <button type="button" id="next-level" class="btn btn-green">Next Level ▶</button>
+        <button type="button" id="replay" class="btn">Play again</button>
+      </div>
+      <p class="finale-note" id="finale-note"></p>
+    </div>
+  </div>
 
   <script src="game.js"></script>
 </body>
