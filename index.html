@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wordslates</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1>Wordslates</h1>
+      <p class="tagline">Put the letter tiles in order to spell the word.</p>
+    </header>
+
+    <section class="stats" aria-label="Game status">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <span class="stat-value" id="score">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Word</span>
+        <span class="stat-value" id="progress">1 / 10</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Time</span>
+        <span class="stat-value" id="time">0:00</span>
+      </div>
+    </section>
+
+    <section class="board" aria-label="Puzzle">
+      <p class="clue" id="clue">Loading…</p>
+
+      <div class="slots" id="slots" aria-label="Your answer"></div>
+      <div class="tiles" id="tiles" aria-label="Letter tiles"></div>
+
+      <p class="message" id="message" role="status" aria-live="polite"></p>
+
+      <div class="controls">
+        <button type="button" id="check" class="btn btn-primary">Check</button>
+        <button type="button" id="hint" class="btn">Hint</button>
+        <button type="button" id="clear" class="btn">Clear</button>
+        <button type="button" id="next" class="btn" hidden>Next word</button>
+      </div>
+    </section>
+
+    <section class="done" id="done" hidden aria-live="polite">
+      <h2>Round over</h2>
+      <p id="summary"></p>
+      <button type="button" id="again" class="btn btn-primary">Play again</button>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
