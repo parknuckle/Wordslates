@@ -47,11 +47,13 @@ const WORDS = [
 const ROUNDS = 10;
 const WORD_SCORE = 100;
 const HINT_COST = 50;
+const BEST_KEY = "wordslates.best";
 
 const el = {
   score: document.getElementById("score"),
   progress: document.getElementById("progress"),
   time: document.getElementById("time"),
+  best: document.getElementById("best"),
   clue: document.getElementById("clue"),
   slots: document.getElementById("slots"),
   tiles: document.getElementById("tiles"),
@@ -73,6 +75,7 @@ const state = {
   tiles: [], // [{ id, letter, slot }] slot = null or slot index
   slots: [], // letter per slot, or null
   score: 0,
+  best: 0,
   solved: 0,
   hintUsed: false,
   locked: false,
@@ -87,6 +90,24 @@ function shuffle(list) {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
+}
+
+// The best score lives in this browser only. Nothing is sent anywhere.
+function loadBest() {
+  try {
+    const value = Number(window.localStorage.getItem(BEST_KEY));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+function saveBest(value) {
+  try {
+    window.localStorage.setItem(BEST_KEY, String(value));
+  } catch (error) {
+    // Storage can be blocked. The game still works, it just forgets the best score.
+  }
 }
 
 function formatTime(seconds) {
@@ -113,7 +134,9 @@ function startGame() {
   state.round = 0;
   state.score = 0;
   state.solved = 0;
+  state.best = loadBest();
   el.score.textContent = "0";
+  el.best.textContent = String(state.best);
   el.done.hidden = true;
   el.board.hidden = false;
   startTimer();
@@ -235,13 +258,23 @@ function nextWord() {
 }
 
 function endGame() {
+  if (!el.done.hidden) return;
   clearInterval(state.timerId);
   const seconds = Math.floor((Date.now() - state.startedAt) / 1000);
   el.board.hidden = true;
   el.done.hidden = false;
-  el.summary.textContent =
+  let text =
     `You solved ${state.solved} of ${ROUNDS} words in ${formatTime(seconds)}. ` +
     `Score: ${state.score}.`;
+  if (state.score > state.best) {
+    state.best = state.score;
+    saveBest(state.best);
+    el.best.textContent = String(state.best);
+    text += " New best score.";
+  } else {
+    text += ` Best: ${state.best}.`;
+  }
+  el.summary.textContent = text;
 }
 
 function render() {
@@ -271,6 +304,45 @@ function render() {
     })
   );
 }
+
+// Keyboard: type a letter, Backspace to take one back, Enter to check or to go on.
+document.addEventListener("keydown", (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+  if (event.key === "Enter") {
+    if (!el.next.hidden) {
+      event.preventDefault();
+      nextWord();
+    } else if (!el.check.hidden) {
+      event.preventDefault();
+      checkAnswer();
+    }
+    return;
+  }
+
+  if (event.key === "Backspace") {
+    if (state.locked) return;
+    event.preventDefault();
+    let last = -1;
+    state.slots.forEach((letter, index) => {
+      if (letter !== null) last = index;
+    });
+    if (last !== -1) takeBack(last);
+    return;
+  }
+
+  if (event.key.length !== 1) return;
+  const letter = event.key.toUpperCase();
+  if (!/^[A-Z]$/.test(letter) || state.locked) return;
+
+  const tile = state.tiles.find((t) => t.slot === null && t.letter === letter);
+  if (!tile) {
+    setMessage(`No free tile for ${letter}.`, "bad");
+    return;
+  }
+  event.preventDefault();
+  placeTile(tile.id);
+});
 
 el.check.addEventListener("click", checkAnswer);
 el.hint.addEventListener("click", useHint);

@@ -21,6 +21,18 @@ Each round shows a clue and the letters of one word, shuffled on tiles.
 - **Clear** sends all tiles back.
 - A round has 10 words. The last screen shows your score and time.
 
+## Keyboard
+
+- Type a letter to place that tile in the next free slot.
+- Backspace takes the last letter back.
+- Enter checks your answer, and moves to the next word when the current one is correct.
+
+## Best score
+
+The best score is saved in your browser with `localStorage`, under the key
+`wordslates.best`. It stays on that browser and is not sent anywhere. Clear the
+site data to reset it.
+
 ## Files
 
 - `index.html` — the page
